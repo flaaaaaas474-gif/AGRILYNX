@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>AGRILYNX · Mobile 3D</title>
+<style>
+:root{
+  --forest:#123A26;--green:#2F7D3B;--gold:#E3A62F;--ink:#1D2B22;--muted:#5A6A5E;
+  --blue:#1F6FA8;--red:#C2492E;--line:#E3D7BC;--panel:rgba(255,253,248,.96);
+  --chip:#F1EADA;--soft:#EFE6D0;--rule:#EFE6D2;
+  --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --ink:#EAF1EA;--muted:#A9B8AC;--line:#34483A;--panel:rgba(22,34,27,.96);
+    --chip:#25382D;--soft:#2B4033;--rule:#2B4033;--forest:#CFE8CF;color-scheme:dark;
+  }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{
+  margin:0;height:100%;width:100%;overflow:hidden;
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  color:var(--ink);background:#DCEBF0;overscroll-behavior:none;
+}
+#scene{position:fixed;inset:0;touch-action:none}
+
+/* Panneaux génériques */
+.panel{
+  background:var(--panel);border:1px solid var(--line);border-radius:16px;
+  box-shadow:0 8px 24px rgba(18,58,38,.18);backdrop-filter:blur(8px);
+}
+
+/* En-tête compact mobile */
+#brand{
+  position:fixed;top:calc(8px + var(--sat));left:8px;right:8px;z-index:20;
+  padding:10px 12px;
+}
+.topRow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+#brand h1{margin:0;font:900 20px 'Segoe UI Black','Arial Black',sans-serif;color:var(--forest);letter-spacing:.3px}
+#brand h1 span{color:var(--gold)}
+.topActions{display:flex;gap:6px}
+.iconBtn{
+  padding:6px 10px;border-radius:999px;border:0;background:var(--soft);
+  color:var(--ink);font:700 12px inherit;display:inline-flex;align-items:center;gap:4px;cursor:pointer;
+}
+
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:7px}
+.step{
+  border-radius:9px;padding:5px 2px;text-align:center;background:var(--chip);
+  font-size:10px;font-weight:700;color:var(--muted);transition:all .25s;
+  display:flex;flex-direction:column;align-items:center;gap:2px;
+}
+.step.on{background:var(--green);color:#fff;transform:translateY(-1px)}
+.step i{font-style:normal;display:flex}
+
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.stat{background:#123A26;color:#fff;border-radius:9px;padding:5px 2px;text-align:center}
+.stat b{display:block;font:900 15px 'Segoe UI Black','Arial Black',sans-serif;color:var(--gold);line-height:1.1}
+.stat span{font-size:9px;opacity:.9;display:block}
+
+/* Bulle vocale sous l'en-tête */
+#bubble{
+  position:fixed;top:calc(var(--hb,136px) + 6px);left:8px;right:8px;z-index:25;
+  padding:10px 12px 10px 48px;transform:translateY(-12px);opacity:0;pointer-events:none;
+  transition:transform .3s cubic-bezier(.2,.9,.3,1.2),opacity .25s;
+}
+#bubble.show{transform:translateY(0);opacity:1}
+#bubble .ic{
+  position:absolute;left:10px;top:50%;transform:translateY(-50%);
+  width:30px;height:30px;border-radius:50%;background:var(--green);color:#fff;
+  display:grid;place-items:center;
+}
+#bubble .q{font:italic 13px/1.35 Georgia,serif}
+#bubble .d{font-size:11.5px;font-weight:800;color:var(--gold);margin-top:3px}
+
+/* Tiroirs des onglets (Arrosage & Journal) */
+.drawer{
+  position:fixed;left:8px;right:8px;bottom:calc(68px + var(--sab));z-index:22;
+  padding:14px;display:none;max-height:58vh;overflow-y:auto;
+}
+.drawer.open{display:block;animation:slideUp .22s ease-out}
+@keyframes slideUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+.ptitle{font-size:11px;font-weight:800;letter-spacing:.8px;color:var(--blue);margin:0 0 10px;display:flex;align-items:center;gap:6px}
+.irrRow{display:flex;gap:12px;align-items:center}
+.gauge{position:relative;width:36px;height:110px;border:2px solid var(--blue);border-radius:10px;background:var(--chip);overflow:hidden;flex:none}
+.gauge .fill{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(#5BA7E0,#1F6FA8);transition:height .3s}
+.gauge .th{position:absolute;left:-2px;right:-2px;border-top:2px dashed var(--ink)}
+.gauge .rd{position:absolute;left:0;right:0;height:3px;background:var(--red);display:none}
+.irrInfo{flex:1;font-size:12px;line-height:1.45}
+.big{font:900 24px 'Segoe UI Black','Arial Black',sans-serif;color:var(--blue)}
+.pump{display:inline-block;padding:2px 9px;border-radius:999px;font-weight:800;font-size:11px;background:var(--soft);color:var(--muted)}
+.pump.on{background:var(--blue);color:#fff}.pump.lock{background:var(--red);color:#fff}
+#chart{width:100%;height:60px;margin-top:10px;display:block;background:var(--chip);border-radius:8px}
+.btnrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+
+/* Journal */
+#log ul{list-style:none;margin:0;padding:0;font-size:12px;line-height:1.4}
+#log li{padding:6px 0;border-bottom:1px solid var(--rule)}
+#log li time{color:var(--muted);font-weight:700;margin-right:6px;font-size:11px}
+#log li.warn{color:var(--red)}#log li.ok{color:var(--green)}#log li.ia{font-weight:600}
+
+/* Fiche d'observation */
+#obs{
+  position:fixed;left:8px;right:8px;bottom:calc(68px + var(--sab));z-index:30;
+  padding:14px;display:none;
+}
+#obs.show{display:block;animation:slideUp .25s ease-out}
+#obs table{width:100%;font-size:12.5px;border-collapse:collapse;margin-bottom:10px}
+#obs td{padding:5px 0;border-bottom:1px solid var(--rule)}
+#obs td:first-child{color:var(--muted)}#obs td:last-child{text-align:right;font-weight:700}
+#obs button{width:100%;padding:12px;font-size:14px}
+
+/* Contrôles principaux (Vue 3D) */
+#actionBar{
+  position:fixed;left:8px;right:8px;bottom:calc(68px + var(--sab));z-index:18;
+  display:flex;flex-direction:column;gap:6px;pointer-events:none;
+}
+#actionBar.hide{display:none}
+.actionRow{display:flex;gap:6px;pointer-events:auto}
+.actionRow.main > button{flex:1;padding:12px 10px;font-size:13.5px;box-shadow:0 6px 16px rgba(18,58,38,.25)}
+.camRow{
+  display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;pointer-events:auto;
+  background:var(--panel);padding:5px;border-radius:999px;border:1px solid var(--line);
+}
+.camRow::-webkit-scrollbar{display:none}
+.camRow button{padding:7px 11px;font-size:11.5px;white-space:nowrap;flex:1}
+
+/* Barre de navigation inférieure (Tabs) */
+#tabBar{
+  position:fixed;left:8px;right:8px;bottom:calc(8px + var(--sab));z-index:35;
+  display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:5px;border-radius:16px;
+}
+.tab{
+  border:0;background:transparent;color:var(--muted);border-radius:11px;
+  padding:7px 4px;font:700 11px inherit;display:flex;flex-direction:column;
+  align-items:center;gap:2px;cursor:pointer;position:relative;
+}
+.tab.active{background:#123A26;color:#fff}
+.tab.active svg{color:var(--gold)}
+.badge{
+  position:absolute;top:4px;right:18%;width:8px;height:8px;border-radius:50%;
+  background:var(--red);display:none;
+}
+.badge.on{display:block}
+
+/* Boutons communs */
+button.btn{
+  font:700 12.5px inherit;border:0;border-radius:999px;padding:10px 14px;
+  cursor:pointer;background:#123A26;color:#fff;touch-action:manipulation;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+}
+button.btn:disabled{opacity:.45;cursor:not-allowed}
+button.gold{background:var(--gold);color:#123A26}
+button.ghost{background:var(--soft);color:var(--ink)}
+button.red{background:var(--red);color:#fff}
+button.sel{background:#123A26;color:#fff}
+button.pulse{animation:pulse 1.2s infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(227,166,47,.75)}50%{box-shadow:0 0 0 8px rgba(227,166,47,0)}}
+
+svg.i{width:1.2em;height:1.2em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* Écran de choix de langue */
+#langGate{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:rgba(18,58,38,.82);padding:16px;backdrop-filter:blur(4px)}
+#langGate.hide{display:none}
+.gbox{background:var(--panel);color:var(--ink);border-radius:22px;padding:24px;width:min(340px,100%);text-align:center;display:flex;flex-direction:column;gap:12px}
+.gbox h2{margin:0;font:900 28px 'Segoe UI Black','Arial Black',sans-serif;color:var(--forest)}.gbox h2 span{color:var(--gold)}
+.gbox p{margin:0 0 4px;font-size:14px;line-height:1.5}.gbox button{padding:14px;font-size:16px}
+
+/* Adaptation Desktop si ouvert sur grand écran */
+@media (min-width:768px){
+  #brand{width:340px;right:auto}
+  #actionBar{left:50%;transform:translateX(-50%);width:480px;bottom:76px}
+  #tabBar{left:50%;transform:translateX(-50%);width:420px}
+  .drawer,#obs{left:50%;transform:translateX(-50%);width:440px}
+  #bubble{left:50%;transform:translate(-50%,-12px);width:440px}
+  #bubble.show{transform:translate(-50%,0)}
+}
+</style>
+</head>
+<body>
+<div id="scene"></div>
+
+<!-- Sélection de langue -->
+<div id="langGate">
+  <div class="gbox">
+    <h2>AGRI<span>LYNX</span></h2>
+    <p>Tànnal sa làkk<br>Choisissez votre langue</p>
+    <button class="btn gold" data-l="wo">Wolof</button>
+    <button class="btn ghost" data-l="fr">Français</button>
+  </div>
+</div>
+
+<!-- En-tête compact -->
+<div id="brand" class="panel">
+  <div class="topRow">
+    <h1>AGRI<span>LYNX</span></h1>
+    <div class="topActions">
+      <button class="iconBtn" id="bSpeed">×1.5</button>
+      <button class="iconBtn" id="bVoice">🔊</button>
+      <button class="iconBtn" id="bLang">🌐 FR</button>
+      <button class="iconBtn" id="bReset" title="Recommencer">↺</button>
+    </div>
+  </div>
+  <div class="steps">
+    <div class="step" id="s1"><i>📷</i><span>Photo</span></div>
+    <div class="step" id="s2"><i>🧠</i><span>IA</span></div>
+    <div class="step" id="s3"><i>📍</i><span>GPS</span></div>
+    <div class="step" id="s4"><i>🔊</i><span>Voix</span></div>
+  </div>
+  <div class="stats">
+    <div class="stat"><b id="stA">0</b><span>analysées</span></div>
+    <div class="stat"><b id="stD">0</b><span>détectées</span></div>
+    <div class="stat"><b id="stT">0</b><span>traitées</span></div>
+    <div class="stat"><b id="stW">0</b><span>litres d’eau</span></div>
+  </div>
+</div>
+
+<!-- Bulle de guidage vocal -->
+<div id="bubble" class="panel">
+  <div class="ic">🔊</div>
+  <div class="q" id="bq"></div>
+  <div class="d" id="bd"></div>
+</div>
+
+<!-- Tiroir Arrosage -->
+<div id="irr" class="panel drawer">
+  <div class="ptitle">💧 ARROSAGE AUTOMATIQUE</div>
+  <div class="irrRow">
+    <div class="gauge">
+      <div class="fill" id="gFill"></div>
+      <div class="th" style="bottom:70%"></div>
+      <div class="th" style="bottom:30%"></div>
+      <div class="rd" id="gRead"></div>
+    </div>
+    <div class="irrInfo">
+      Humidité du sol<br><span class="big" id="hum">55 %</span><br>
+      Lecture capteur : <b id="read">55 %</b><br>
+      Seuils : <b>30 %</b> → marche · <b>70 %</b> → arrêt<br>
+      Pompe : <span class="pump" id="pump">ARRÊT</span>
+    </div>
+  </div>
+  <canvas id="chart"></canvas>
+  <div class="btnrow">
+    <button class="btn ghost" id="bManual">⏻ Arrêt manuel</button>
+    <button class="btn ghost" id="bFault">⚠ Panne capteur</button>
+  </div>
+</div>
+
+<!-- Tiroir Journal -->
+<div id="log" class="panel drawer">
+  <div class="ptitle" style="color:var(--forest)">JOURNAL D'ACTIVITÉ</div>
+  <ul id="logL"></ul>
+</div>
+
+<!-- Fiche d'observation -->
+<div id="obs" class="panel">
+  <div class="ptitle" style="color:var(--red)">📋 FICHE D’OBSERVATION</div>
+  <table id="obsT"></table>
+  <button class="btn gold" id="bTreat">✓ Marquer comme traitée</button>
+</div>
+
+<!-- Contrôles principaux (Vue 3D) -->
+<div id="actionBar">
+  <div class="camRow">
+    <button class="btn ghost sel" data-cam="free">Vue libre</button>
+    <button class="btn ghost" data-cam="drone">🚁 Drone</button>
+    <button class="btn ghost" data-cam="farmer">🧑🏾‍🌾 Cultivateur</button>
+  </div>
+  <div class="actionRow main">
+    <button class="btn gold" id="bDrone">🚁 Survol</button>
+    <button class="btn" id="bGuide" disabled>🧑🏾‍🌾 Guider</button>
+  </div>
+</div>
+
+<!-- Barre d'onglets mobile -->
+<nav id="tabBar" class="panel">
+  <button class="tab active" data-tab="3d">
+    <span>🚁</span><span>Champ 3D</span>
+  </button>
+  <button class="tab" data-tab="irr">
+    <span class="badge" id="badgeIrr"></span>
+    <span>💧</span><span>Arrosage</span>
+  </button>
+  <button class="tab" data-tab="log">
+    <span class="badge" id="badgeLog"></span>
+    <span>📋</span><span>Journal</span>
+  </button>
+</nav>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+const wrap=$('scene');
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+wrap.appendChild(renderer.domElement);
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color('#DCEBF0');
+scene.fog=new THREE.Fog('#DCEBF0',95,210);
+const camera=new THREE.PerspectiveCamera(48,1,0.1,500);
+const cam={yaw:.42,pitch:.62,dist:55,target:new THREE.Vector3(0,1,2),drag:false,lx:0,ly:0,user:false};
+
+function resize(){
+  const w=wrap.clientWidth||innerWidth,h=wrap.clientHeight||innerHeight;
+  renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();
+  if(!cam.user){
+    const ar=w/h;
+    cam.dist=ar<0.65?92:ar<1?74:48;
+  }
+}
+new ResizeObserver(resize).observe(wrap);resize();
+
+scene.add(new THREE.HemisphereLight('#FFF6E0','#B08A55',1.35));
+const sun=new THREE.DirectionalLight('#FFF0CC',2.1);
+sun.position.set(30,45,22);sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024);
+Object.assign(sun.shadow.camera,{left:-45,right:45,top:45,bottom:-45,near:1,far:140});
+sun.shadow.bias=-0.0005;scene.add(sun);
+
+const M=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.9},o));
+function mesh(geo,mat,x=0,y=0,z=0,parent=scene,shadow=true){
+  const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=shadow;m.receiveShadow=true;parent.add(m);return m;
+}
+const ground=mesh(new THREE.PlaneGeometry(320,320),M('#E4C590'),0,0,0,scene,false);ground.rotation.x=-Math.PI/2;
+const soilMat=M('#C99A62');
+const soil=mesh(new THREE.PlaneGeometry(54,23),soilMat,0,0.02,0,scene,false);soil.rotation.x=-Math.PI/2;
+for(let r=0;r<10;r++)mesh(new THREE.BoxGeometry(52,0.12,0.7),soilMat,0,0.06,-9+r*2,scene,false);
+const DRY=new THREE.Color('#D2A66C'),WET=new THREE.Color('#6E4C2E');
+
+function label(text,bg,fg,x,y,z){
+  const c=document.createElement('canvas');c.width=512;c.height=128;
+  const g=c.getContext('2d');g.fillStyle=bg;g.beginPath();
+  if(g.roundRect)g.roundRect(8,8,496,112,56);else g.rect(8,8,496,112);
+  g.fill();g.fillStyle=fg;g.font='900 56px sans-serif';
+  g.textAlign='center';g.textBaseline='middle';g.fillText(text,256,68);
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthWrite:false}));
+  s.position.set(x,y,z);s.scale.set(9,2.25,1);scene.add(s);
+}
+label('MIL','#123A26','#E3A62F',-12,5.5,-12.5);
+label('ARACHIDE','#123A26','#E3A62F',12,5.5,-12.5);
+
+const stalkGeo=new THREE.CylinderGeometry(0.05,0.08,1.8,6);stalkGeo.translate(0,0.9,0);
+const headGeo=new THREE.CylinderGeometry(0.14,0.1,0.6,8);headGeo.translate(0,2.1,0);
+const leafGeo=new THREE.BoxGeometry(0.9,0.03,0.2);leafGeo.translate(0.45,0,0);
+const bushGeo=new THREE.SphereGeometry(0.45,8,6);
+const headMat=M('#C8A15A');
+const HEALTHY={mil:new THREE.Color('#6E9A3A'),ara:new THREE.Color('#4E8E3A')};
+const SICK=new THREE.Color('#B59A36');
+const plants=[];
+for(let r=0;r<10;r++)for(let c=0;c<24;c++){
+  const x=-23+c*2,z=-9+r*2,type=x<0?'mil':'ara';
+  const g=new THREE.Group();
+  g.position.set(x+(Math.random()-.5)*.3,0,z+(Math.random()-.5)*.3);
+  const mat=M(HEALTHY[type].clone());
+  if(type==='mil'){
+    mesh(stalkGeo,mat,0,0,0,g);mesh(headGeo,headMat,0,0,0,g);
+    [0.6,1.0,1.4].forEach((h,i)=>{const l=mesh(leafGeo,mat,0,h,0,g);l.rotation.set(0,i*2.1,0.35)});
+    g.scale.setScalar(.85+Math.random()*.3);
+  }else{
+    [[0,.3,0],[.35,.25,.2],[-.3,.25,-.2],[.05,.22,-.38]].forEach(([a,b,cc])=>{const s=mesh(bushGeo,mat,a,b,cc,g);s.scale.set(1,.55,1)});
+    g.scale.setScalar(.8+Math.random()*.3);
+  }
+  g.rotation.y=Math.random()*Math.PI*2;scene.add(g);
+  plants.push({g,mat,type,x:g.position.x,z:g.position.z,sick:false,scanned:false,flagged:false,treated:false,pin:null});
+}
+function infect(n){
+  const pool=plants.filter(p=>!p.sick&&!p.flagged);
+  for(let i=0;i<n&&pool.length;i++){
+    const p=pool.splice(Math.floor(Math.random()*pool.length),1)[0];
+    p.sick=true;p.treated=false;p.mat.color.copy(SICK);
+  }
+}
+function initInfection(){
+  infect(4);
+  [plants.filter(p=>p.type==='mil'&&!p.sick),plants.filter(p=>p.type==='ara'&&!p.sick)].forEach(arr=>{
+    if(arr.length){const p=arr[Math.floor(Math.random()*arr.length)];p.sick=true;p.mat.color.copy(SICK)}
+  });
+}
+initInfection();
+
+const hut=new THREE.Group();hut.position.set(-9,0,15.5);scene.add(hut);
+mesh(new THREE.CylinderGeometry(2,2,2.3,18),M('#C9A57A'),0,1.15,0,hut);
+mesh(new THREE.ConeGeometry(2.7,1.9,18),M('#9C7B3E'),0,3.25,0,hut);
+mesh(new THREE.BoxGeometry(0.9,1.4,0.1),M('#5B3E26'),0,0.7,2.0,hut);
+
+function baobab(x,z,s){
+  const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(s);scene.add(g);
+  const bm=M('#8C6E55');
+  mesh(new THREE.CylinderGeometry(0.9,1.5,5,8),bm,0,2.5,0,g);
+  for(let i=0;i<5;i++){
+    const b=mesh(new THREE.CylinderGeometry(0.15,0.35,2.6,6),bm,0,5.4,0,g);
+    b.rotation.set(0.7,i*1.26,0);b.position.set(Math.sin(i*1.26)*0.8,5.6,Math.cos(i*1.26)*0.8);
+    const cn=mesh(new THREE.SphereGeometry(1.4,8,6),M('#6F8F3F'),Math.sin(i*1.26)*1.9,6.8,Math.cos(i*1.26)*1.9,g);
+    cn.scale.set(1,.55,1);
+  }
+}
+baobab(-36,-8,1.1);baobab(37,4,1.25);baobab(-30,22,.9);baobab(28,-24,1);baobab(10,30,.85);
+mesh(new THREE.CylinderGeometry(1.6,1.6,0.1,28),M('#E3A62F'),0,0.05,14,scene,false);
+mesh(new THREE.CylinderGeometry(1.1,1.1,0.12,28),M('#123A26'),0,0.06,14,scene,false);
+
+const pipeMat=M('#5E7180',{roughness:.5});
+const heads=[];
+[-18,-6,6,18].forEach(x=>[-5,5].forEach(z=>heads.push(new THREE.Vector3(x,1.25,z))));
+const pumpG=new THREE.Group();pumpG.position.set(9,0,14);scene.add(pumpG);
+mesh(new THREE.BoxGeometry(2.2,1.6,1.6),M('#2F5E86',{roughness:.6}),0,0.8,0,pumpG);
+const pumpLamp=mesh(new THREE.SphereGeometry(0.25,10,8),new THREE.MeshStandardMaterial({color:'#C2492E',emissive:'#C2492E',emissiveIntensity:1}),0,1.85,0,pumpG,false);
+
+function pipe(a,b){
+  const d=new THREE.Vector3().subVectors(b,a),l=d.length();
+  const m=mesh(new THREE.CylinderGeometry(0.09,0.09,l,6),pipeMat,0,0,0,scene,false);
+  m.position.copy(a).addScaledVector(d,.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());
+}
+pipe(new THREE.Vector3(9,.15,13),new THREE.Vector3(9,.15,11.5));
+pipe(new THREE.Vector3(-18,.15,11.5),new THREE.Vector3(18,.15,11.5));
+[-18,-6,6,18].forEach(x=>pipe(new THREE.Vector3(x,.15,11.5),new THREE.Vector3(x,.15,-5)));
+heads.forEach(h=>{
+  pipe(new THREE.Vector3(h.x,.1,h.z),new THREE.Vector3(h.x,1.2,h.z));
+  mesh(new THREE.CylinderGeometry(0.18,0.12,0.2,8),M('#E3A62F'),h.x,1.25,h.z);
+});
+const sensor=new THREE.Group();sensor.position.set(1,0,1);scene.add(sensor);
+mesh(new THREE.CylinderGeometry(0.06,0.06,1.4,6),M('#333'),0,0.5,0,sensor);
+mesh(new THREE.BoxGeometry(0.5,0.35,0.25),M('#FFFDF8'),0,1.25,0,sensor);
+const sensLamp=mesh(new THREE.SphereGeometry(0.1,8,8),new THREE.MeshStandardMaterial({color:'#2F7D3B',emissive:'#2F7D3B',emissiveIntensity:1.2}),0,1.5,0,sensor,false);
+
+const NP=700,pPos=new Float32Array(NP*3),pVel=new Float32Array(NP*3);
+for(let i=0;i<NP;i++)pPos[i*3+1]=-50;
+const pGeo=new THREE.BufferGeometry();
+pGeo.setAttribute('position',new THREE.BufferAttribute(pPos,3));
+const drops=new THREE.Points(pGeo,new THREE.PointsMaterial({color:'#4FA3E0',size:0.26,transparent:true,opacity:.85,depthWrite:false}));
+drops.frustumCulled=false;scene.add(drops);
+
+const drone=new THREE.Group();scene.add(drone);
+const dBody=new THREE.Group();drone.add(dBody);
+mesh(new THREE.BoxGeometry(1.4,0.36,1.4),M('#FFFFFF',{roughness:.4}),0,0,0,dBody);
+mesh(new THREE.BoxGeometry(0.9,0.12,0.9),M('#E3A62F',{roughness:.4}),0,0.24,0,dBody);
+[45,-45].forEach(a=>{const arm=mesh(new THREE.BoxGeometry(3,0.1,0.16),M('#2A2F2C'),0,0,0,dBody);arm.rotation.y=THREE.MathUtils.degToRad(a)});
+const rotors=[];
+[[1.06,1.06],[-1.06,1.06],[1.06,-1.06],[-1.06,-1.06]].forEach(([x,z])=>{
+  mesh(new THREE.CylinderGeometry(0.1,0.1,0.25,6),M('#2A2F2C'),x,0.12,z,dBody);
+  rotors.push(mesh(new THREE.BoxGeometry(1.3,0.03,0.12),M('#2A2F2C'),x,0.27,z,dBody));
+});
+const beamGeo=new THREE.ConeGeometry(2.3,6,28,1,true);beamGeo.translate(0,-3,0);
+const beamMat=new THREE.MeshBasicMaterial({color:'#E3A62F',transparent:true,opacity:.18,side:THREE.DoubleSide,depthWrite:false});
+const beam=new THREE.Mesh(beamGeo,beamMat);drone.add(beam);beam.visible=false;
+const scanRing=new THREE.Mesh(new THREE.RingGeometry(2.05,2.35,36),new THREE.MeshBasicMaterial({color:'#E3A62F',transparent:true,opacity:.75,side:THREE.DoubleSide,depthWrite:false}));
+scanRing.rotation.x=-Math.PI/2;scene.add(scanRing);scanRing.visible=false;
+drone.position.set(0,0.45,14);
+
+const farmer=new THREE.Group();farmer.scale.setScalar(1.35);scene.add(farmer);
+const legL=new THREE.Group(),legR=new THREE.Group();
+legL.position.set(-0.13,0.85,0);legR.position.set(0.13,0.85,0);farmer.add(legL,legR);
+const legGeo=new THREE.CylinderGeometry(0.09,0.08,0.85,8);legGeo.translate(0,-0.42,0);
+mesh(legGeo,M('#3B2B22'),0,0,0,legL);mesh(legGeo,M('#3B2B22'),0,0,0,legR);
+mesh(new THREE.CylinderGeometry(0.27,0.36,0.95,10),M('#D9822B'),0,1.3,0,farmer);
+const armGeo=new THREE.CylinderGeometry(0.07,0.07,0.7,6);armGeo.translate(0,-0.35,0);
+const armL=new THREE.Group(),armR=new THREE.Group();
+armL.position.set(-0.34,1.7,0);armR.position.set(0.34,1.7,0);farmer.add(armL,armR);
+mesh(armGeo,M('#D9822B'),0,0,0,armL);mesh(armGeo,M('#D9822B'),0,0,0,armR);
+mesh(new THREE.SphereGeometry(0.22,12,10),M('#6B4A33'),0,1.98,0,farmer);
+mesh(new THREE.CylinderGeometry(0.5,0.5,0.04,18),M('#E3C47A'),0,2.14,0,farmer);
+mesh(new THREE.ConeGeometry(0.26,0.3,14),M('#E3C47A'),0,2.3,0,farmer);
+const HOME=new THREE.Vector3(-5.5,0,14);farmer.position.copy(HOME);
+
+const S={t:0,speed:1.5,voice:true,cam:'free',tab:'3d',analyzed:0,detected:0,treated:0,water:0};
+const D={state:'idle',path:[],i:0,pause:0,yaw:0};
+const F={state:'home',path:[],seg:0,heading:new THREE.Vector2(0,-1),target:null,almost:false,phase:0,mode:'go'};
+const I={m:55,read:55,pump:false,manual:false,fault:false,faultT:0,lock:false,pumpT:0,hist:[],histT:0,faultWarned:false};
+const LOW=30,HIGH=70,MAXT=15;
+
+/* Gestion des onglets mobiles */
+function switchTab(t){
+  S.tab=t;
+  document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));
+  $('irr').classList.toggle('open',t==='irr');
+  $('log').classList.toggle('open',t==='log');
+  $('actionBar').classList.toggle('hide',t!=='3d');
+  if(t==='irr'){$('badgeIrr').classList.remove('on');setTimeout(drawChart,30)}
+  if(t==='log')$('badgeLog').classList.remove('on');
+}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
+
+const fmtT=t=>{const s=Math.floor(t);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+function log(msg,cls=''){
+  const li=document.createElement('li');li.className=cls;
+  li.innerHTML=`<time>${fmtT(S.t)}</time>${msg}`;
+  const L=$('logL');L.prepend(li);while(L.children.length>40)L.lastChild.remove();
+  if(S.tab!=='log')$('badgeLog').classList.add('on');
+}
+
+let frVoice=null;
+function pickVoice(){frVoice=speechSynthesis.getVoices().find(x=>/^fr/i.test(x.lang))||null}
+if('speechSynthesis' in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
+let bubbleTO;
+function say(text,dist='',cancel=false){
+  $('bq').textContent='« '+text+' »';$('bd').textContent=dist;
+  $('bubble').classList.add('show');
+  clearTimeout(bubbleTO);
+  bubbleTO=setTimeout(()=>{if(F.state!=='walk')$('bubble').classList.remove('show')},6500);
+  if(S.voice&&window.__lang!=='wo'&&'speechSynthesis' in window){
+    if(cancel)speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(text);u.lang='fr-FR';if(frVoice)u.voice=frVoice;u.rate=1.02;
+    speechSynthesis.speak(u);
+  }
+}
+
+const stepEls=[1,2,3,4].map(i=>$('s'+i)),stepTO=[0,0,0,0];
+function step(i,ms=1600){
+  stepEls[i].classList.add('on');clearTimeout(stepTO[i]);
+  if(ms)stepTO[i]=setTimeout(()=>stepEls[i].classList.remove('on'),ms);
+}
+function stats(){
+  $('stA').textContent=S.analyzed;$('stD').textContent=S.detected;
+  $('stT').textContent=S.treated;$('stW').textContent=Math.round(S.water);
+}
+function updateGuideBtn(){
+  const ok=F.state==='home'&&plants.some(p=>p.flagged&&!p.treated);
+  $('bGuide').disabled=!ok;$('bGuide').classList.toggle('pulse',ok);
+}
+
+function buildDronePath(){
+  const P=[new THREE.Vector3(0,6,14)];
+  [-8,-4,0,4,8].forEach((z,i)=>{const a=i%2?25:-25;P.push(new THREE.Vector3(a,6,z),new THREE.Vector3(-a,6,z))});
+  P.push(new THREE.Vector3(0,6,14),new THREE.Vector3(0,0.45,14));
+  return P;
+}
+$('bDrone').onclick=()=>{
+  if(D.state!=='idle')return;
+  if(S.analyzed>0){
+    plants.forEach(p=>{if(!p.flagged)p.scanned=false});
+    S.analyzed=plants.filter(p=>p.scanned).length;
+    infect(2);log('Nouveau survol : de nouveaux signes peuvent être apparus.');
+  }
+  D.state='fly';D.path=buildDronePath();D.i=0;
+  $('bDrone').disabled=true;$('bDrone').textContent='🚁 En cours…';
+  log('Décollage du drone : survol du champ rang par rang.');step(0,0);
+};
+
+const PEST={mil:'Mildiou du mil',ara:'Cercosporiose de l’arachide'};
+const gps=p=>`${(14.1060-p.z*0.00002).toFixed(5)}° N · ${(15.5520-p.x*0.00002).toFixed(5)}° O`;
+const pinGeoS=new THREE.CylinderGeometry(0.06,0.06,3.4,6);pinGeoS.translate(0,1.7,0);
+const pinGeoH=new THREE.SphereGeometry(0.4,12,10);
+
+function detect(p){
+  D.pause=1.0;p.flagged=true;S.detected++;
+  let conf=68+Math.random()*28;
+  step(1);setTimeout(()=>step(2),500);
+  if(conf<78){log(`IA : confiance faible (${Math.round(conf)} %) → nouvelle photo demandée.`,'warn');conf=Math.min(97,conf+14)}
+  p.conf=Math.round(conf);p.gps=gps(p);
+  const pin=new THREE.Group();pin.position.set(p.x,0,p.z);scene.add(pin);
+  const red=new THREE.MeshStandardMaterial({color:'#C2492E',emissive:'#C2492E',emissiveIntensity:.5});
+  mesh(pinGeoS,red,0,0,0,pin);
+  const h=mesh(pinGeoH,red,0,3.6,0,pin);
+  const ring=new THREE.Mesh(new THREE.RingGeometry(0.75,1.05,28),new THREE.MeshBasicMaterial({color:'#C2492E',transparent:true,opacity:.85,side:THREE.DoubleSide,depthWrite:false}));
+  ring.rotation.x=-Math.PI/2;ring.position.y=0.12;pin.add(ring);
+  p.pin={g:pin,h,ring};
+  log(`<b>${PEST[p.type]}</b> détecté · confiance ${p.conf} % · ${p.gps}`,'ia');
+  if(F.state==='home')say('Nous avons détecté une anomalie sur vos plantes. Voulez-vous être guidé jusqu’à elle ?','',true);
+  stats();updateGuideBtn();
+}
+
+function updateDrone(dt,rdt){
+  rotors.forEach((r,i)=>r.rotation.y+=rdt*(D.state==='idle'?0:45)*(i%2?1:-1));
+  if(D.state==='idle'){beam.visible=scanRing.visible=false;return}
+  const pos=drone.position;
+  if(D.pause>0){D.pause-=dt;beamMat.opacity=.5}
+  else{
+    beamMat.opacity=.18;
+    const tgt=D.path[D.i],dir=new THREE.Vector3().subVectors(tgt,pos),dist=dir.length();
+    const sp=(Math.abs(dir.y)>0.5?3:6)*dt;
+    if(dist<=sp){
+      pos.copy(tgt);D.i++;
+      if(D.i>=D.path.length){
+        D.state='idle';$('bDrone').disabled=false;$('bDrone').textContent='🚁 Relancer';
+        stepEls[0].classList.remove('on');
+        log(`Survol terminé : ${S.analyzed} plantes analysées, ${plants.filter(p=>p.flagged&&!p.treated).length} à vérifier.`,'ok');
+        return;
+      }
+    }else{
+      pos.addScaledVector(dir,sp/dist);
+      if(Math.abs(dir.x)+Math.abs(dir.z)>0.1){
+        let d=Math.atan2(dir.x,dir.z)-D.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));
+        D.yaw+=d*Math.min(1,rdt*4);
+      }
+    }
+  }
+  drone.rotation.y=D.yaw;dBody.rotation.x=D.pause>0?0:0.12;
+  const scanning=pos.y>5&&Math.abs(pos.x)<=25.5&&pos.z<10;
+  beam.visible=scanRing.visible=scanning;
+  if(scanning){
+    scanRing.position.set(pos.x,0.15,pos.z);
+    for(const p of plants){
+      if(p.scanned)continue;
+      const dx=p.x-pos.x,dz=p.z-pos.z;
+      if(dx*dx+dz*dz<5.3){p.scanned=true;S.analyzed++;if(p.sick&&!p.flagged)detect(p)}
+    }
+    stats();
+  }
+}
+
+function setPath(pts){
+  const out=[pts[0]];
+  for(let i=1;i<pts.length;i++)if(pts[i].distanceTo(out[out.length-1])>0.3)out.push(pts[i]);
+  return out;
+}
+function remaining(){
+  let d=0,prev=farmer.position;
+  for(let i=F.seg;i<F.path.length;i++){d+=prev.distanceTo(F.path[i]);prev=F.path[i]}
+  return d;
+}
+const meters=u=>Math.max(1,Math.round(u*2));
+function startSegment(){
+  const a=farmer.position,b=F.path[F.seg];
+  const d=new THREE.Vector2(b.x-a.x,b.z-a.z),len=d.length();d.normalize();
+  const cross=F.heading.x*d.y-F.heading.y*d.x,dot=F.heading.dot(d);
+  const turn=dot>0.9?'Avancez tout droit':dot<-0.9?'Faites demi-tour':cross<0?'Tournez à gauche':'Tournez à droite';
+  const where=F.seg===F.path.length-1&&F.mode==='go'?' et entrez dans l’allée':'';
+  F.heading.copy(d);
+  if(F.mode==='go'){say(`${turn}${where}, sur ${meters(len)} mètres.`,`➜ Distance restante : ${meters(remaining())} m`);step(3,0)}
+}
+$('bGuide').onclick=()=>{
+  const list=plants.filter(p=>p.flagged&&!p.treated);
+  if(!list.length||F.state!=='home')return;
+  switchTab('3d');
+  list.sort((a,b)=>farmer.position.distanceTo(new THREE.Vector3(a.x,0,a.z))-farmer.position.distanceTo(new THREE.Vector3(b.x,0,b.z)));
+  const p=list[0];F.target=p;F.mode='go';F.almost=false;
+  const aisleX=Math.round((p.x+1)/2)*2;
+  F.path=setPath([farmer.position.clone(),new THREE.Vector3(aisleX,0,13),new THREE.Vector3(aisleX,0,p.z)]);
+  F.path.shift();F.seg=0;F.heading.set(0,-1);F.state='walk';
+  updateGuideBtn();
+  say(`Guidage vers la plante malade. Distance totale : ${meters(remaining())} mètres.`,'',true);
+  log(`Guidage vocal lancé vers ${p.type==='mil'?'un pied de mil':'un pied d’arachide'} (${meters(remaining())} m).`);
+  startSegment();
+};
+function arrive(){
+  if(F.mode==='go'){
+    F.state='arrived';const p=F.target;
+    const side=p.x<farmer.position.x?'gauche':'droite';
+    say(`Vous êtes arrivé. La plante malade est juste à votre ${side}.`,'✓ Arrivé');
+    log('Cultivateur arrivé à la plante signalée.','ok');
+    stepEls[3].classList.remove('on');
+    $('obsT').innerHTML=`<tr><td>Culture</td><td>${p.type==='mil'?'Mil':'Arachide'}</td></tr><tr><td>Signe détecté</td><td>${PEST[p.type]}</td></tr><tr><td>Confiance IA</td><td>${p.conf} %</td></tr><tr><td>Position</td><td>${p.gps}</td></tr><tr><td>Statut</td><td style="color:var(--red)">À vérifier</td></tr>`;
+    switchTab('3d');
+    $('obs').classList.add('show');
+  }else{
+    F.state='home';F.heading.set(0,-1);farmer.rotation.y=Math.PI;updateGuideBtn();
+  }
+}
+$('bTreat').onclick=()=>{
+  const p=F.target;if(!p)return;
+  p.treated=true;p.flagged=false;p.sick=false;p.mat.color.copy(HEALTHY[p.type]);
+  if(p.pin){
+    const g=p.pin.g;g.children.forEach(c=>{if(c.material)c.material.color.set('#2F7D3B')});
+    setTimeout(()=>scene.remove(g),1500);p.pin=null;
+  }
+  S.treated++;stats();$('obs').classList.remove('show');
+  log('Plante marquée comme traitée. Retour à la maison.','ok');
+  say('Merci. La plante est enregistrée comme traitée.','',true);
+  F.mode='back';
+  F.path=setPath([farmer.position.clone(),new THREE.Vector3(farmer.position.x,0,13),HOME.clone()]);
+  F.path.shift();F.seg=0;F.state='walk';
+};
+function updateFarmer(dt){
+  if(F.state!=='walk'){legL.rotation.x=legR.rotation.x=armL.rotation.x=armR.rotation.x=0;return}
+  const tgt=F.path[F.seg],pos=farmer.position;
+  const dx=tgt.x-pos.x,dz=tgt.z-pos.z,dist=Math.hypot(dx,dz),sp=1.8*dt;
+  if(dist<=sp){
+    pos.set(tgt.x,0,tgt.z);F.seg++;
+    if(F.seg>=F.path.length){arrive();return}
+    startSegment();
+  }else{
+    pos.x+=dx/dist*sp;pos.z+=dz/dist*sp;
+    let d=Math.atan2(dx,dz)-farmer.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));
+    farmer.rotation.y+=d*Math.min(1,dt*8);
+  }
+  F.phase+=dt*9;
+  const s=Math.sin(F.phase)*0.6;
+  legL.rotation.x=s;legR.rotation.x=-s;armL.rotation.x=-s*.7;armR.rotation.x=s*.7;
+  if(F.mode==='go'){
+    const r=meters(remaining());
+    $('bd').textContent=`➜ Distance restante : ${r} m`;
+    if(r<=4&&!F.almost){F.almost=true;say('Vous y êtes presque.',`➜ Distance restante : ${r} m`)}
+  }
+}
+
+$('bManual').onclick=()=>{
+  I.manual=!I.manual;
+  $('bManual').textContent=I.manual?'⏻ Reprendre auto':'⏻ Arrêt manuel';
+  $('bManual').className='btn '+(I.manual?'red':'ghost');
+  log(I.manual?'Arrêt manuel : l’arrosage est bloqué.':'Mode automatique rétabli.',I.manual?'warn':'ok');
+};
+$('bFault').onclick=()=>{
+  if(!I.fault){
+    I.fault=true;I.faultT=0;I.faultWarned=false;I.read=22;
+    $('bFault').textContent='🔧 Réparer';$('bFault').className='btn red';
+    log('Simulation : le capteur reste bloqué sur une valeur basse (22 %).','warn');
+  }else{
+    I.fault=false;I.lock=false;
+    $('bFault').textContent='⚠ Panne capteur';$('bFault').className='btn ghost';
+    sensLamp.material.color.set('#2F7D3B');sensLamp.material.emissive.set('#2F7D3B');
+    log('Capteur réparé, sécurité réarmée.','ok');
+  }
+};
+function setPump(on,why,cls=''){
+  if(I.pump===on)return;
+  I.pump=on;I.pumpT=0;log(why,cls);
+  pumpLamp.material.color.set(on?'#2F9BE0':'#C2492E');pumpLamp.material.emissive.set(on?'#2F9BE0':'#C2492E');
+  if(S.tab!=='irr')$('badgeIrr').classList.add('on');
+}
+function updateIrrigation(dt){
+  I.m-=0.9*dt;
+  if(I.pump){I.m+=4.6*dt;S.water+=12*dt;I.pumpT+=dt}
+  I.m=THREE.MathUtils.clamp(I.m,5,96);
+  if(!I.fault)I.read=I.m;
+  else{
+    I.faultT+=dt;
+    if(I.faultT>3&&!I.faultWarned){
+      I.faultWarned=true;log('⚠ Alerte : le capteur ne répond plus normalement (valeur figée).','warn');
+      sensLamp.material.color.set('#C2492E');sensLamp.material.emissive.set('#C2492E');
+      if(S.tab!=='irr')$('badgeIrr').classList.add('on');
+    }
+  }
+  if(I.manual&&I.pump)setPump(false,'Pompe arrêtée manuellement.','warn');
+  if(!I.manual&&!I.lock&&!I.pump&&I.read<LOW)setPump(true,`Humidité ${Math.round(I.read)} % < 30 % : arrosage lancé.`);
+  if(I.pump&&I.read>=HIGH)setPump(false,`Humidité ${Math.round(I.read)} % ≥ 70 % : arrosage coupé.`,'ok');
+  if(I.pump&&I.pumpT>MAXT){setPump(false,'⛔ Sécurité : durée maximale atteinte, eau coupée.','warn');I.lock=true}
+  soilMat.color.copy(DRY).lerp(WET,(I.m-5)/91);
+  $('gFill').style.height=I.m+'%';
+  $('hum').textContent=Math.round(I.m)+' %';
+  $('read').textContent=Math.round(I.read)+' %'+(I.fault?' (figée)':'');
+  const gr=$('gRead');gr.style.display=I.fault?'block':'none';gr.style.bottom=I.read+'%';
+  const pe=$('pump');
+  pe.textContent=I.lock?'BLOQUÉE':I.pump?'MARCHE':'ARRÊT';
+  pe.className='pump'+(I.lock?' lock':I.pump?' on':'');
+  I.histT+=dt;
+  if(I.histT>0.4){I.histT=0;I.hist.push([I.m,I.pump]);if(I.hist.length>120)I.hist.shift();if(S.tab==='irr')drawChart()}
+  stats();
+}
+const cv=$('chart'),cctx=cv.getContext('2d');
+function drawChart(){
+  const w=cv.clientWidth,h=cv.clientHeight;
+  if(!w||!h)return;
+  if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
+  cctx.clearRect(0,0,w,h);
+  cctx.strokeStyle='rgba(128,128,128,.4)';cctx.setLineDash([3,3]);
+  [0.3,0.7].forEach(th=>{const y=h-th*h;cctx.beginPath();cctx.moveTo(0,y);cctx.lineTo(w,y);cctx.stroke()});
+  cctx.setLineDash([]);
+  if(I.hist.length<2)return;
+  const sx=w/119;
+  for(let i=1;i<I.hist.length;i++){
+    cctx.strokeStyle=I.hist[i][1]?'#1F6FA8':'#2F7D3B';cctx.lineWidth=2;cctx.beginPath();
+    cctx.moveTo((i-1)*sx,h-(I.hist[i-1][0]/100)*h);cctx.lineTo(i*sx,h-(I.hist[i][0]/100)*h);cctx.stroke();
+  }
+}
+function updateDrops(dt){
+  const pos=pGeo.attributes.position.array;
+  for(let i=0;i<NP;i++){
+    const k=i*3;
+    if(pos[k+1]>0){
+      pos[k]+=pVel[k]*dt;pos[k+1]+=pVel[k+1]*dt;pos[k+2]+=pVel[k+2]*dt;pVel[k+1]-=9.8*dt;
+    }else if(I.pump&&Math.random()<0.25){
+      const h=heads[Math.floor(Math.random()*heads.length)],a=Math.random()*Math.PI*2,spd=2.5+Math.random()*4.5;
+      pos[k]=h.x;pos[k+1]=h.y+0.1;pos[k+2]=h.z;
+      pVel[k]=Math.cos(a)*spd;pVel[k+1]=2.5+Math.random()*2;pVel[k+2]=Math.sin(a)*spd;
+    }else pos[k+1]=-50;
+  }
+  pGeo.attributes.position.needsUpdate=true;
+}
+
+/* Contrôles tactiles 1 doigt (orbite) & 2 doigts (zoom) */
+const pointers=new Map();let pinchDist=0;
+wrap.addEventListener('pointerdown',e=>{
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pointers.size===1){cam.drag=true;cam.lx=e.clientX;cam.ly=e.clientY}
+  else if(pointers.size===2){cam.drag=false;const p=[...pointers.values()];pinchDist=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)}
+});
+window.addEventListener('pointerup',e=>{
+  pointers.delete(e.pointerId);
+  if(pointers.size===1){const r=[...pointers.values()][0];cam.drag=true;cam.lx=r.x;cam.ly=r.y}
+  else if(pointers.size===0)cam.drag=false;
+});
+window.addEventListener('pointercancel',e=>{pointers.delete(e.pointerId);cam.drag=false});
+window.addEventListener('pointermove',e=>{
+  if(!pointers.has(e.pointerId))return;
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pointers.size===2){
+    const p=[...pointers.values()],nd=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);
+    if(pinchDist>0){cam.dist=THREE.MathUtils.clamp(cam.dist*(pinchDist/nd),14,120);cam.user=true}
+    pinchDist=nd;return;
+  }
+  if(!cam.drag)return;
+  cam.yaw-=(e.clientX-cam.lx)*0.007;
+  cam.pitch=THREE.MathUtils.clamp(cam.pitch+(e.clientY-cam.ly)*0.007,0.18,1.45);
+  cam.lx=e.clientX;cam.ly=e.clientY;cam.user=true;
+});
+wrap.addEventListener('wheel',e=>{e.preventDefault();cam.dist=THREE.MathUtils.clamp(cam.dist+e.deltaY*0.03,14,120);cam.user=true},{passive:false});
+
+document.querySelectorAll('[data-cam]').forEach(btn=>{
+  btn.onclick=()=>{
+    document.querySelectorAll('[data-cam]').forEach(b=>b.classList.remove('sel'));
+    btn.classList.add('sel');S.cam=btn.dataset.cam;
+  };
+});
+
+const SPEEDS=[1,1.5,2.5,4];
+$('bSpeed').onclick=()=>{
+  const idx=(SPEEDS.indexOf(S.speed)+1)%SPEEDS.length;
+  S.speed=SPEEDS[idx];$('bSpeed').textContent='×'+S.speed;
+};
+$('bVoice').onclick=()=>{
+  S.voice=!S.voice;$('bVoice').textContent=S.voice?'🔊':'🔇';
+  if(!S.voice&&'speechSynthesis' in window)speechSynthesis.cancel();
+};
+$('bReset').onclick=()=>{
+  if('speechSynthesis' in window)speechSynthesis.cancel();
+  D.state='idle';D.i=0;D.pause=0;drone.position.set(0,0.45,14);
+  $('bDrone').disabled=false;$('bDrone').textContent='🚁 Survol';
+  F.state='home';F.path=[];F.seg=0;farmer.position.copy(HOME);farmer.rotation.y=Math.PI;
+  I.m=55;I.read=55;I.pump=false;I.manual=false;I.fault=false;I.lock=false;I.hist=[];
+  $('bManual').textContent='⏻ Arrêt manuel';$('bManual').className='btn ghost';
+  $('bFault').textContent='⚠ Panne capteur';$('bFault').className='btn ghost';
+  sensLamp.material.color.set('#2F7D3B');sensLamp.material.emissive.set('#2F7D3B');
+  pumpLamp.material.color.set('#C2492E');pumpLamp.material.emissive.set('#C2492E');
+  $('obs').classList.remove('show');$('bubble').classList.remove('show');
+  S.t=0;S.analyzed=0;S.detected=0;S.treated=0;S.water=0;
+  plants.forEach(p=>{
+    p.sick=false;p.scanned=false;p.flagged=false;p.treated=false;p.mat.color.copy(HEALTHY[p.type]);
+    if(p.pin){scene.remove(p.pin.g);p.pin=null}
+  });
+  initInfection();stats();updateGuideBtn();$('logL').innerHTML='';log('Simulation réinitialisée.','ok');
+};
+
+function updateCamera(rdt){
+  const want=new THREE.Vector3(0,1,2);let dist=cam.dist;
+  if(S.cam==='drone'){want.copy(drone.position);dist=Math.min(dist,24)}
+  else if(S.cam==='farmer'){want.copy(farmer.position).add(new THREE.Vector3(0,1.6,0));dist=Math.min(dist,18)}
+  cam.target.lerp(want,Math.min(1,rdt*6));
+  camera.position.set(
+    cam.target.x+dist*Math.sin(cam.yaw)*Math.cos(cam.pitch),
+    cam.target.y+dist*Math.sin(cam.pitch),
+    cam.target.z+dist*Math.cos(cam.yaw)*Math.cos(cam.pitch));
+  camera.lookAt(cam.target);
+}
+
+let last=performance.now();
+log('Système prêt. En attente du survol du drone.','ok');
+function animate(now){
+  requestAnimationFrame(animate);
+  const rdt=Math.min((now-last)/1000,0.1);last=now;
+  const dt=rdt*S.speed;S.t+=dt;
+  plants.forEach(p=>{
+    if(p.pin){
+      p.pin.h.position.y=3.6+Math.sin(now*0.006)*0.22;
+      const s=1+Math.sin(now*0.008)*0.18;p.pin.ring.scale.set(s,s,1);
+    }
+  });
+  updateDrone(dt,rdt);updateFarmer(dt);updateIrrigation(dt);updateDrops(dt);updateCamera(rdt);
+  renderer.render(scene,camera);
+}
+requestAnimationFrame(animate);
+})();
+</script>
+
+<!-- Traduction Wolof / Français & Icônes SVG -->
+<script>
+(function(){
+const P={
+drone:'<rect x="9" y="9" width="6" height="6" rx="1"/><path d="M10 10 7 7M14 10l3-3M14 14l3 3M10 14l-3 3"/><circle cx="5" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/>',
+user:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1M6.5 6h11"/>',
+vol:'<path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>',
+volx:'<path d="M11 5 6 9H2v6h4l5 4z"/><path d="m22 9-6 6M16 9l6 6"/>',
+drop:'<path d="M12 2.7S5 10 5 15a7 7 0 0 0 14 0c0-5-7-12.3-7-12.3z"/>',
+clip:'<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 13l2 2 4-4"/>',
+power:'<path d="M12 2v10M18.4 6.6a9 9 0 1 1-12.8 0"/>',
+warn:'<path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3zM12 9v4M12 17h.01"/>',
+wrench:'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+ban:'<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
+check:'<path d="M20 6 9 17l-5-5"/>',
+arrow:'<path d="M5 12h14M12 5l7 7-7 7"/>',
+reset:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/>',
+cam:'<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/>',
+chip:'<rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/>',
+pin:'<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/>',
+globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'};
+const ICON={'\u{1F9D1}\u{1F3FE}\u200D\u{1F33E}':'user','\u{1F681}':'drone','\u{1F50A}':'vol','\u{1F507}':'volx','\u{1F4A7}':'drop','\u{1F4CB}':'clip','\u23FB':'power','\u26A0':'warn','\u{1F527}':'wrench','\u26D4':'ban','\u2713':'check','\u279C':'arrow','\u21BA':'reset','\u{1F4F7}':'cam','\u{1F9E0}':'chip','\u{1F4CD}':'pin','\u{1F310}':'globe'};
+const src=Object.keys(ICON).join('|')+'|\u26A0\uFE0F';
+const T=new RegExp(src,'u'),G=new RegExp(src,'gu');
+document.body.insertAdjacentHTML('afterbegin','<svg style="position:absolute;width:0;height:0" aria-hidden="true">'+Object.keys(P).map(k=>'<symbol id="i-'+k+'" viewBox="0 0 24 24">'+P[k]+'</symbol>').join('')+'</svg>');
+const svg=n=>'<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-'+n+'"/></svg>';
+let LANG='fr';
+const EX={
+'Photo':['Nataal'],'Voix':['Baat'],
+'analysées':['ñu xool'],'détectées':['ñu gis'],'traitées':['ñu paj'],'litres d’eau':['litir ndox'],
+'ARROSAGE AUTOMATIQUE':['NDOXAL BU DOXAL BOPPAM'],
+'Humidité du sol':['Ndox mi ci suuf'],'Lecture capteur :':['Capteur bi :'],'Seuils :':['Seuil yi :'],
+'→ marche ·':['→ tàmbali ·'],'→ arrêt':['→ taxawal'],
+'ARRÊT':['TAXAW'],'MARCHE':['DAW'],'BLOQUÉE':['TËJ'],
+'Arrêt manuel':['Taxawal ci loxo'],'Reprendre auto':['Dellu ci otomatik'],
+'Panne capteur':['Panne capteur'],'Réparer':['Defar'],
+'FICHE D’OBSERVATION':['FICHE BU XOOL'],'Marquer comme traitée':['Bind ni paj nañu ko'],
+'Culture':['Pepp mi'],'Signe détecté':['Màndarga bi ñu gis'],'Confiance IA':['Wóolu IA'],
+'Position':['Fu mu nekk'],'Statut':['Xaalat'],'À vérifier':['Seetaatal'],
+'Mil':['Dugub'],'Arachide':['Gerte'],
+'Mildiou du mil':['Feebar bu mildiou ci dugub'],
+'Cercosporiose de l’arachide':['Feebar bu cercosporiose ci gerte'],
+'JOURNAL D\'ACTIVITÉ':['XIBAAR YI'],
+'Survol':['Xool'],'En cours…':['Mu ngi xool…'],
+'Relancer':['Tàmbaliwaat'],'Guider':['Jiite'],'Vue libre':['Gis bu yaatu'],
+'Drone':['Drone bi'],'Cultivateur':['Baykat bi'],'Champ 3D':['Tool 3D'],'Arrosage':['Ndox mi'],'Journal':['Xibaar'],
+'Arrivé':['Agsi nga'],
+'Système prêt. En attente du survol du drone.':['Sistem bi jàng na. Mu ngi xaar xool bi.'],
+'Nouveau survol : de nouveaux signes peuvent être apparus.':['Xool bu bees : ay màndarga yu bees mën nañu feeñ.'],
+'Décollage du drone : survol du champ rang par rang.':['Drone bi jóg na : mu ngi xool tool bi, rëdd ak rëdd.'],
+'Nous avons détecté une anomalie sur vos plantes. Voulez-vous être guidé jusqu’à elle ?':['Gis nanu feebar ci sa gàncax yi. Ndax bëgg nga ñu jiite la ba fa ?'],
+'Cultivateur arrivé à la plante signalée.':['Baykat bi agsi na ci gàncax gi.'],
+'Plante marquée comme traitée. Retour à la maison.':['Gàncax gi paj na. Dellu ci kër.'],
+'Merci. La plante est enregistrée comme traitée.':['Jërëjëf. Bind nanu ne gàncax gi paj na.'],
+'Vous y êtes presque.':['Jege nga fa.'],
+'Arrêt manuel : l’arrosage est bloqué.':['Taxawal ci loxo : ndox mi tëj na.'],
+'Mode automatique rétabli.':['Otomatik dellusi na.'],
+'Simulation : le capteur reste bloqué sur une valeur basse (22 %).':['Simulation : capteur bi dafa taxaw ci 22 %.'],
+'Capteur réparé, sécurité réarmée.':['Capteur bi defar nañu ko.'],
+'Pompe arrêtée manuellement.':['Pompe bi taxaw na ci loxo.'],
+'Alerte : le capteur ne répond plus normalement (valeur figée).':['Artu : capteur bi du baax (njëg li taxaw na).'],
+'Sécurité : durée maximale atteinte, eau coupée.':['Kaaraange : jamono ji jeex na, ndox mi taxaw na.'],
+'Simulation réinitialisée.':['Simulation bi tàmbaliwaat na.']};
+const TURN={'Avancez tout droit':['Jubal, dem ci kanam'],'Faites demi-tour':['Walbatil'],'Tournez à gauche':['Walbatil ci càmmoñ'],'Tournez à droite':['Walbatil ci ndey-joor']};
+const RX=[
+[/^IA : confiance faible \((\d+) %\) → nouvelle photo demandée\.$/,m=>`IA : wóolu bu ndaw (${m[1]} %) → ñaan nañu nataal bu bees.`],
+[/^détecté · confiance (\d+) % · (.*)$/,m=>`gis nañu ko · wóolu ${m[1]} % · ${m[2]}`],
+[/^Survol terminé : (\d+) plantes analysées, (\d+) à vérifier\.$/,m=>`Xool bi jeex na : ${m[1]} gàncax xool nañu, ${m[2]} ngir seet.`],
+[/^(Avancez tout droit|Faites demi-tour|Tournez à gauche|Tournez à droite)( et entrez dans l’allée)?, sur (\d+) mètres\.$/,m=>TURN[m[1]][0]+(m[2]?' te dugg ci yoon wi':'')+', '+m[3]+' meetar.'],
+[/^Distance restante : (\d+) m$/,m=>`Yoon wi des : ${m[1]} m`],
+[/^Guidage vers la plante malade\. Distance totale : (\d+) mètres\.$/,m=>`Dinaa la jiite ba gàncax gu feebar gi. Yoon wi : ${m[1]} meetar.`],
+[/^Guidage vocal lancé vers un pied de (?:mil|d’arachide) \((\d+) m\)\.$/,m=>`Jiite ak baat tàmbali na (${m[1]} m).`],
+[/^Vous êtes arrivé\. La plante malade est juste à votre (gauche|droite)\.$/,m=>`Agsi nga. Gàncax gu feebar gi ci sa ${m[1]==='gauche'?'càmmoñ':'ndey-joor'} la.`],
+[/^Humidité (\d+) % < 30 % : arrosage lancé\.$/,m=>`Ndox mi ci suuf ${m[1]} % < 30 % : ndox mi tàmbali na.`],
+[/^Humidité (\d+) % ≥ 70 % : arrosage coupé\.$/,m=>`Ndox mi ci suuf ${m[1]} % ≥ 70 % : ndox mi taxaw na.`],
+[/^(\d+) % \(figée\)$/,m=>`${m[1]} % (taxaw na)`]];
+function look(t){
+  if(t[0]==='«'&&t.slice(-1)==='»'){const o=look(t.slice(1,-1).trim());return o==null?null:'« '+o+' »'}
+  const e=EX[t];if(e)return e[0];
+  for(const [re,f] of RX){const m=t.match(re);if(m)return f(m)}
+  return null;
+}
+function tr(v){const t=v.trim();if(LANG==='fr'||!t||!/[A-Za-zÀ-ÿ]/.test(t))return v;const o=look(t);return o==null?v:v.replace(t,()=>o)}
+function tn(n){const v=n.nodeValue;if(n.__tr===v)return;n.__fr=v;const o=tr(v);n.__tr=o;if(o!==v)n.nodeValue=o}
+function conv(root){
+  if(!root)return;
+  if(root.nodeType===3)root=root.parentNode;
+  if(!root||root.nodeType!==1)return;
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>/^(SCRIPT|STYLE)$/.test(n.parentNode.nodeName)?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT}),list=[],plain=[];
+  while(w.nextNode()){const n=w.currentNode;if(T.test(n.nodeValue))list.push(n);else plain.push(n)}
+  plain.forEach(tn);
+  list.forEach(n=>{
+    const s=document.createElement('span');
+    s.innerHTML=n.nodeValue.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(G,m=>svg(ICON[m.replace('\uFE0F','')]));
+    const kids=Array.from(s.childNodes);n.replaceWith(...kids);kids.forEach(k=>{if(k.nodeType===3)tn(k)});
+  });
+}
+const mo=new MutationObserver(ms=>{
+  mo.disconnect();
+  ms.forEach(m=>{if(m.type==='characterData')conv(m.target);else m.addedNodes.forEach(conv)});
+  mo.observe(document.body,{childList:true,subtree:true,characterData:true});
+});
+conv(document.body);
+mo.observe(document.body,{childList:true,subtree:true,characterData:true});
+function setLang(l){
+  LANG=l==='ff'?'fr':l;window.__lang=LANG;document.documentElement.lang=LANG;
+  mo.disconnect();
+  const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),arr=[];
+  while(w.nextNode())if(w.currentNode.__fr!==undefined)arr.push(w.currentNode);
+  arr.forEach(n=>{const v=tr(n.__fr);n.__tr=v;n.nodeValue=v});
+  document.getElementById('bLang').textContent='🌐 '+(LANG==='wo'?'WO':'FR');
+  mo.observe(document.body,{childList:true,subtree:true,characterData:true});
+  conv(document.getElementById('bLang'));
+}
+const gate=document.getElementById('langGate');
+gate.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{
+  setLang(b.dataset.l);gate.classList.add('hide');
+  if('speechSynthesis' in window)speechSynthesis.speak(new SpeechSynthesisUtterance(''));
+  try{localStorage.setItem('agl',b.dataset.l)}catch(e){}
+});
+document.getElementById('bLang').onclick=()=>gate.classList.remove('hide');
+let saved=null;try{saved=localStorage.getItem('agl')}catch(e){}
+if(saved){setLang(saved);gate.classList.add('hide')}else setLang('fr');
+
+const br=document.getElementById('brand');
+const setHb=()=>document.documentElement.style.setProperty('--hb',br.getBoundingClientRect().bottom+'px');
+setHb();addEventListener('resize',setHb);new ResizeObserver(setHb).observe(br);
+})();
+</script>
+</body>
+</html>
